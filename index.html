@@ -2961,6 +2961,9 @@ function cfgTab(t, noSave) {
 // Para cada actualización nueva: agrega una entrada AL INICIO de CHANGELOG. La versión y la fecha
 // que se ven en toda la app salen siempre de la primera entrada.
 var CHANGELOG = [
+  { v: '2.2.0', fecha: '2026-12-17', titulo: 'Asignación de «Compra única»', items: [
+    ['nuevo', 'Al asignar un responsable en Recibos hay una opción «Compra única»: se asigna solo esa transacción y no se crea una regla; si el gasto se repite en otro mes, hay que asignarlo de nuevo.']
+  ] },
   { v: '2.1.0', fecha: '2026-12-04', titulo: 'Versión móvil optimizada', items: [
     ['mejora', 'En el celular ahora hay una barra superior con el logo y el período, y un menú lateral desplegable (☰) en lugar de la barra inferior.'],
     ['mejora', 'Tarjetas, gráficas y cuadrículas se acomodan en una o dos columnas; las tablas se desplazan horizontalmente sin romper la pantalla.'],
@@ -7337,7 +7340,8 @@ async function abrirAsignarRecibo(trackId) {
     + '<label style="font-size:11px;color:var(--text3)">Transacción</label>'
     + '<select id="asig-tx" class="settings-input" style="width:100%;font-size:12px">' + opts + '</select>'
     + '<label style="font-size:11px;color:var(--text3)">Aplicar a</label>'
-    + '<label style="font-size:12px"><input type="radio" name="asig-alcance" value="fecha" checked> Solo las compras de esta fecha</label>'
+    + '<label style="font-size:12px"><input type="radio" name="asig-alcance" value="unica" checked> <b>Compra única</b> <span style="color:var(--text3)">· solo esta transacción; si se repite en otro mes, hay que asignarla de nuevo</span></label>'
+    + '<label style="font-size:12px"><input type="radio" name="asig-alcance" value="fecha"> Solo las compras de esta fecha</label>'
     + '<label style="font-size:12px"><input type="radio" name="asig-alcance" value="todas"> Todas las fechas de este comercio</label>'
     + '<label style="font-size:12px" id="asig-lbl-tarjeta"><input type="radio" name="asig-alcance" value="tarjeta"> <span id="asig-txt-tarjeta"></span></label>'
     + '<input id="asig-nombre" class="settings-input" style="width:100%" placeholder="Nombre">'
@@ -7361,7 +7365,7 @@ async function abrirAsignarRecibo(trackId) {
         'Todas las compras de este comercio con la tarjeta ****' + String(t.tarjetaNum).slice(-4) + (t.titular ? ' (' + t.titular + ')' : '');
     } else {
       lbl.style.display = 'none';
-      if (radio.checked) document.querySelector('input[name="asig-alcance"][value="fecha"]').checked = true;
+      if (radio.checked) document.querySelector('input[name="asig-alcance"][value="unica"]').checked = true;
     }
   };
   document.getElementById('asig-tx').addEventListener('change', actualizarOpcionTarjeta);
@@ -7394,8 +7398,8 @@ async function guardarAsignacionDesdeRecibos() {
   var tarjeta = alcance === 'tarjeta' ? String(tr.tarjetaNum || '') : '';
   var ORG_REF = db.collection('org').doc(ORG_ID);
   try {
-    // Reusar la asignación si ya existe una igual (misma descripción y fecha)
-    var existente = asignacionesRecibos.find(function(a) {
+    // «Compra única»: no se guarda regla, solo se asigna esta transacción
+    var existente = alcance === 'unica' ? null : asignacionesRecibos.find(function(a) {
       return (a.descripcion || '').toLowerCase() === (tr.descripcion || '').toLowerCase() && (a.fecha || '') === fecha && (a.tarjetaNum || '') === tarjeta;
     });
     var datos = {
@@ -7403,7 +7407,9 @@ async function guardarAsignacionDesdeRecibos() {
       nombreResponsable: nombre, emailResponsable: email,
       actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()
     };
-    if (existente && existente.id) {
+    if (alcance === 'unica') {
+      // sin regla recurrente
+    } else if (existente && existente.id) {
       await ORG_REF.collection('asignaciones-recibos').doc(existente.id).set(datos, { merge: true });
     } else {
       await ORG_REF.collection('asignaciones-recibos').add(datos);
