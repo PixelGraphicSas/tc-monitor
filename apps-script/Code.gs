@@ -10,7 +10,7 @@
  * Este script revisa cada 30 minutos si toca enviar alguno, y se detiene solo cuando el colaborador sube todo.
  */
 const TOKEN = 'CAMBIAR_POR_UN_SECRETO_LARGO';
-const DOMINIO_PERMITIDO = '@pixel-g.com';   // solo se envían correos a este dominio
+const DOMINIOS_PERMITIDOS = ['@pixel-g.com', '@pxl-g.com'];   // solo se envían correos a estos dominios
 const PROJECT_ID = 'tc-monitor-pixel';      // proyecto de Firebase
 const ORGS_VALIDAS = ['pixel-tc-monitor', 'pixel-tc-monitor-test'];
 const ZONA = 'America/Bogota';
@@ -53,7 +53,8 @@ function doPost(e) {
 }
 
 function destinoValido(to) {
-  return to.indexOf('@') > 0 && to.slice(-DOMINIO_PERMITIDO.length) === DOMINIO_PERMITIDO;
+  to = String(to || '').trim().toLowerCase();
+  return to.indexOf('@') > 0 && DOMINIOS_PERMITIDOS.some(function (d) { return to.slice(-d.length) === d; });
 }
 
 /* ---------- Buzón de sugerencias, felicitaciones y dudas (llega a lab@pixel-g.com) ---------- */
