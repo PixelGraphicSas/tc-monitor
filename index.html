@@ -1229,6 +1229,13 @@
   .auth-google:hover { background: var(--surface-hover); }
   .auth-error { color: #F0473A; background: rgba(240,71,58,.1); border: 1px solid rgba(240,71,58,.4); border-radius: 8px; padding: 8px 10px; font-size: 12px; text-align: center; }
   .auth-note { margin-top: 16px; font-size: 12px; color: var(--subtle); }
+  .th-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+  .th-sort:hover { color: var(--fg); }
+  .th-arr { display: inline-block; margin-left: 5px; font-size: 9px; opacity: .35; }
+  .th-arr::before { content: "\2195"; }
+  .th-sort.asc .th-arr, .th-sort.desc .th-arr { opacity: 1; color: var(--fg); }
+  .th-sort.asc .th-arr::before { content: "\25B2"; }
+  .th-sort.desc .th-arr::before { content: "\25BC"; }
 
   /* ============================================================
      MÓVIL v2 — barra superior + menú lateral desplegable (patrón de la plantilla Pixel)
@@ -2284,11 +2291,11 @@
           <table>
             <thead>
               <tr>
-                <th>Persona responsable</th>
-                <th>Descripci&#243;n transacci&#243;n</th>
-                <th style="text-align:right">Valor</th>
-                <th>Fecha</th>
-                <th style="text-align:center">Estado</th>
+                <th class="th-sort" data-col="persona" onclick="ordenarRecibos('persona')">Persona responsable<span class="th-arr"></span></th>
+                <th class="th-sort" data-col="descripcion" onclick="ordenarRecibos('descripcion')">Descripci&#243;n transacci&#243;n<span class="th-arr"></span></th>
+                <th class="th-sort" data-col="valor" style="text-align:right" onclick="ordenarRecibos('valor')">Valor<span class="th-arr"></span></th>
+                <th class="th-sort" data-col="fecha" onclick="ordenarRecibos('fecha')">Fecha<span class="th-arr"></span></th>
+                <th class="th-sort" data-col="estado" style="text-align:center" onclick="ordenarRecibos('estado')">Estado<span class="th-arr"></span></th>
                 <th style="text-align:center">Acciones</th>
               </tr>
             </thead>
@@ -2961,6 +2968,9 @@ function cfgTab(t, noSave) {
 // Para cada actualización nueva: agrega una entrada AL INICIO de CHANGELOG. La versión y la fecha
 // que se ven en toda la app salen siempre de la primera entrada.
 var CHANGELOG = [
+  { v: '2.3.0', fecha: '2026-12-17', titulo: 'Ordenar la tabla de Recibos', items: [
+    ['mejora', 'Los títulos de las columnas de Recibos y Soportes tienen una flecha para ordenar por persona, descripción, valor, fecha o estado (clic de nuevo invierte el orden).']
+  ] },
   { v: '2.2.0', fecha: '2026-12-17', titulo: 'Asignación de «Compra única»', items: [
     ['nuevo', 'Al asignar un responsable en Recibos hay una opción «Compra única»: se asigna solo esa transacción y no se crea una regla; si el gasto se repite en otro mes, hay que asignarlo de nuevo.']
   ] },
@@ -7139,6 +7149,12 @@ function updateBadgeRecibos() {
 }
 
 // ----- Render de la pagina Recibos -----
+var _recSort = { col: 'fecha', dir: 'asc' };
+function ordenarRecibos(col) {
+  if (_recSort.col === col) _recSort.dir = _recSort.dir === 'asc' ? 'desc' : 'asc';
+  else _recSort = { col: col, dir: 'asc' };
+  renderRecibosPage(true);
+}
 async function renderRecibosPage(_sinSync) {
   var periodoKey = getPeriodKey();
   var label = document.getElementById('recibos-periodo-label');
@@ -7220,7 +7236,22 @@ async function renderRecibosPage(_sinSync) {
     return;
   }
 
-  items.sort(function(a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); });
+  var _k = _recSort.col, _d = _recSort.dir === 'desc' ? -1 : 1;
+  var _val = function(r) {
+    if (_k === 'persona') return (r.nombreResponsable || r.emailResponsable || '').toLowerCase() || '\uffff';
+    if (_k === 'descripcion') return (r.descripcion || '').toLowerCase();
+    if (_k === 'valor') return parseFloat(r.valor) || 0;
+    if (_k === 'estado') return r.estado === 'recibido' ? 1 : 0;
+    return parseDate(r.fecha);
+  };
+  items.sort(function(a, b) {
+    var x = _val(a), y = _val(b), c = (typeof x === 'string') ? x.localeCompare(y, 'es') : x - y;
+    return c * _d || parseDate(a.fecha) - parseDate(b.fecha);
+  });
+  document.querySelectorAll('.th-sort').forEach(function(th) {
+    th.classList.remove('asc', 'desc');
+    if (th.getAttribute('data-col') === _k) th.classList.add(_recSort.dir);
+  });
 
   var html = '';
   items.forEach(function(r) {
